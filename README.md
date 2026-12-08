@@ -14,8 +14,9 @@ Use F1 for help and F10 to quit. An active Linux console can use DRM/KMS,
 and `--text` forces character cells. Existing Bash profiles and keybindings
 continue to apply.
 
-The `legacy` extra preserves the earlier Python workspace. Install it with
-`pip install 'yhwh-baal[legacy]'` and start it with `yhwh baal legacy`.
+The `legacy` extra preserves the earlier Python workspace. From the Baal
+checkout, run `python -m pip install '.[legacy]'` in the environment that
+contains Shaddai. Start the legacy workspace with `yhwh baal legacy`.
 
 The framed interface and legacy Python client come from
 [the YHWH monorepo](https://github.com/yhwhs-sacred-landfill/yhwh-monolith/tree/e1df310/lib/shaddai).
