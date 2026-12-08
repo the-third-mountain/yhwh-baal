@@ -1,0 +1,105 @@
+# Shaddai overrides live in etc/config.toml. Shared shell profiles live under YHWH prefixes.
+# Use Settings -> Configuration paths to inspect every active layer.
+[ui]
+tree_width = 28
+terminal_height = 10
+agent_width = 38
+terminal_visible = false
+tree_visible = true
+agent_visible = false
+mouse = true
+mouse_sensitivity = 200 # Graphical console pointer speed in percent.
+theme = "auto" # Use the graphical palette on a KMS display, with a 16-color Linux console fallback.
+
+[editor]
+# Auto starts in Vim Normal mode unless $EDITOR selects Emacs or Nano.
+# Use "plain" for direct typing with the usual workspace shortcuts.
+mode = "auto"
+wrap = true
+line_numbers = true
+autosave = true
+tab_size = 4
+max_file_bytes = 8388608
+
+[files]
+hidden = false
+ignore = [".git", ".venv", "node_modules", "__pycache__", "build"]
+search_limit = 20000
+
+[terminal]
+# Empty means $YHWH_SHELL, $YHWH_BASH, then the account's login shell.
+shell = ""
+scrollback = 5000
+
+[fonts]
+default = "Lat2-Terminus16.psfu.gz"
+apply_on_start = false
+restore_on_exit = true
+# The order defines Alt+- / Alt+= and F7 / F8 size steps.
+steps = ["lat9w-12.psfu.gz", "lat9w-14.psfu.gz", "Lat2-Terminus16.psfu.gz", "lat9w-16.psfu.gz", "LatGrkCyr-12x22.psfu.gz", "solar24x32.psfu.gz"]
+directories = ["/usr/share/kbd/consolefonts", "/usr/share/consolefonts", "/usr/lib/kbd/consolefonts", "/etc/kbd/consolefonts", "/run/current-system/sw/share/consolefonts"]
+
+[agent]
+# Executable override for the Codex backend in Eternal.
+codex = "codex"
+mail = true
+mail_interval = 300
+quiet = false
+
+# Additional terminal aliases. Shared defaults and overrides come from etc/keys and ~/.bshrc.
+[keys]
+help = []
+hotkeys = []
+settings = ["f2", "escape ,"]
+palette = []
+shell_palette = ["escape p"]
+run_program = ["escape x"]
+quick_open = []
+save = []
+save_as = ["escape s"]
+new = []
+close = []
+quit = ["f10"]
+toggle_tree = ["f3", "escape b", "escape c-e"]
+toggle_terminal = ["f4", "escape c-@"]
+reload = []
+maximize = []
+maximize_files = []
+font_smaller = ["f7", "escape -"]
+font_larger = ["f8", "escape =", "escape +"]
+toggle_agent = ["f9"]
+cycle_maximize = ["f11"]
+focus_next = ["tab"]
+focus_previous = ["s-tab"]
+focus_left = []
+focus_down = []
+focus_up = []
+focus_right = []
+resize_left = []
+resize_down = []
+resize_up = []
+resize_right = []
+previous_tab = ["escape ["]
+next_tab = ["escape ]"]
+find = ["c-f"]
+undo = ["c-z"]
+redo = ["c-y"]
+preview = []
+inbox = ["escape m"]
+location = []
+clear_terminal = []
+app_next = []
+app_previous = []
+new_file = []
+new_directory = []
+rename = []
+trash = []
+toggle_hidden = ["escape ."]
+follow_link = ["escape g"]
+focus_editor = []
+focus_terminal = ["escape t"]
+new_shell = ["escape T"]
+close_shell = ["escape w"]
+focus_files = ["escape f"]
+focus_agent = ["escape a"]
+terminal_quote = ["escape q"]

@@ -1,0 +1,42 @@
+.TH YHWH-BAAL 1
+.SH NAME
+yhwh-baal \- YHWH's terminal workspace
+.SH SYNOPSIS
+.B yhwh-baal
+.RI [ --text ] " [path]"
+.br
+.B yhwh-baal play
+.BI -- " file ..."
+.SH DESCRIPTION
+Open Files, an editor, and a shell with Baal's navigation grid and pane chrome.
+Baal and Shaddai use the same native C workspace.
+On an active Linux virtual console, use DRM/KMS graphics when available.
+Use
+.B --text
+to open the character-cell workspace.
+Press F1 for keys and F10 to quit. In Files, type
+.B :settings
+to open workspace settings or
+.B :--prefix
+to inspect the shell layout.
+.PP
+Press Ctrl+Shift+Alt+R or use
+.B :record
+to toggle recording the whole workspace and default audio output.
+A red dot at the lower left marks recording. MP4 files go to the Videos directory.
+Recording needs FFmpeg with PulseAudio input. The shortcut needs a terminal
+or console keymap that reports the full chord.
+.PP
+The workspace and integrated Bash source
+.I ~/.bashrc
+and
+.I ~/.bshrc
+before the workspace shell profiles.
+Set
+.B YHWH_RC
+or pass
+.B --rc FILE
+to source an additional shared Bash startup file.
+.SH SEE ALSO
+.BR yhwh (1),
+.BR yhwh-shaddai (1)

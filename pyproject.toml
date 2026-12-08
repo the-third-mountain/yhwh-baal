@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yhwh-baal"
+version = "0.1.0"
+description = "Baal, the framed terminal workspace"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["yhwh-shaddai==0.1.0"]
+
+[project.optional-dependencies]
+legacy = ["prompt_toolkit", "pyte", "Pygments", "Pillow>=10.1"]
+
+[project.scripts]
+yhwh-baal = "yhwh_baal:main"
+baal = "yhwh_baal:main"
+el-shaddai = "yhwh_baal:main"
+shaddai-fonts = "yhwh_baal:fonts"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"yhwh_baal.legacy" = ["defaults/**/*", "*.c", "*.h", "Makefile", "shaddai-fonts"]
+
+[tool.setuptools.data-files]
+"share/man/man1" = ["share/man/man1/yhwh-baal.1"]
