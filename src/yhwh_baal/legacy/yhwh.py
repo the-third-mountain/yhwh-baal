@@ -9,7 +9,7 @@ from shlex import quote
 import shutil
 from stat import S_ISREG
 import subprocess
-from tempfile import TemporaryFile
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from .common import DEFAULTS, VALUES, call, runtime
 
@@ -20,8 +20,22 @@ def config_home():
 
 
 def user_prefix():
-    return Path(os.environ.get("YHWH_USER_PREFIX") or os.environ.get("YHWH_CONFIG_HOME") or
-                Path.home() / ".yhwh").expanduser().absolute()
+    return Path(os.environ.get("YHWH_USER_PREFIX") or Path.home() / ".global").expanduser().absolute()
+
+
+def user_rc():
+    return Path.home() / ".rc"
+
+
+def rc_origin(filename):
+    if trusted_file(filename):
+        with filename.open(encoding="utf-8", errors="surrogateescape") as stream:
+            first = stream.readline().rstrip("\r\n")
+        if first.startswith("# yhwh-origin: "):
+            directory = Path(first.removeprefix("# yhwh-origin: "))
+            if directory.is_absolute():
+                return directory
+    return None
 
 
 KEY_DIRECTIVE = re.compile(r"\s*#\s*yhwh-key\s+(\S+)\s+([a-z0-9][a-z0-9-]*)(?:\s+(files|editor|terminal|video))?\s*")
@@ -162,6 +176,12 @@ class Prefixes:
         self.bridge = runtime()
         self.dispatch = None
         self.files, self.warnings = [], []
+        shared_rc = user_rc()
+        try:
+            origin = rc_origin(shared_rc)
+        except OSError:
+            origin = None  # The reader below reports details alongside other config warnings.
+        shared_base = origin if origin and origin.is_dir() else shared_rc.parent
         if self.bridge:
             try:
                 result = call(self.bridge, "config", path, *(["--global"] if global_only else ()))
@@ -172,19 +192,25 @@ class Prefixes:
                 self.bindings = {item["combo"]: KeyFile.from_json(item) for item in result["keys"]}
                 self.dispatch = {pane: [KeyFile.from_json(item) for item in bindings]
                                  for pane, bindings in result["dispatch"].items()}
+                self.shared_bridge = result.get("userRc") == str(shared_rc)
+                if not self.shared_bridge:
+                    self.read(shared_rc, shared_base)
                 return
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 self.warnings.append(f"YHWH workspace service: {error}")
                 self.bridge = None
         system = Path(os.environ.get("YHWH_SYSTEM_CONFIG") or "/etc/yhwh").absolute()
-        self.locations = [(prefix, prefix) for prefix in dict.fromkeys((system, config, self.user))]
+        prefixes = [system, config]
+        if not os.environ.get("YHWH_USER_PREFIX"):
+            prefixes.append(Path.home() / ".yhwh")
+        self.locations = [(prefix, prefix) for prefix in dict.fromkeys([*prefixes, self.user])]
         if not global_only:
             physical = path.resolve()
             imported = {parent for parent in (physical, *physical.parents) if oci_root(parent)}
             for parent in reversed((path, *path.parents)):
                 if oci_root(parent) or (imported and parent.resolve() in imported):
                     break
-                if parent / ".yhwh" not in (config, self.user):
+                if parent / ".yhwh" not in (*prefixes, self.user):
                     self.locations.append((parent / ".yhwh", parent))
         self.target = path
         self.environment = dict(os.environ)
@@ -203,7 +229,8 @@ class Prefixes:
             self.warnings.append(f"{home}: {error}")
         for prefix, base in self.locations:
             self.read(prefix / "etc/profile", base, profile=True)
-            self.read(prefix / "rc", base)
+            self.read(None if origin == prefix else prefix / "rc", base, settings_prefix=prefix)
+        self.read(shared_rc, shared_base)
         for key, value in os.environ.items():
             if key.startswith("yhwh_"):
                 self.values[assignment_name(key)] = value
@@ -252,11 +279,11 @@ class Prefixes:
         return effective
 
     def save(self, scope, key, value):
-        if self.bridge:
+        if self.bridge and self.shared_bridge:
             return call(self.bridge, "settings:save", scope, key, value)
         return save_setting(scope, key, value)
 
-    def read(self, filename, base, profile=False):
+    def read(self, filename, base, *, profile=False, settings_prefix=None):
         try:
             assigned = set()
             env = self.environment
@@ -270,7 +297,7 @@ class Prefixes:
                 target = self.target
                 matches = []
                 try:
-                    if trusted_file(filename):
+                    if filename is not None and trusted_file(filename):
                         self.files.append(filename)
                         entries = sections(filename.read_text())
                         expanded = shell_output("\n".join(
@@ -279,9 +306,9 @@ class Prefixes:
                                        if target.is_relative_to(scope := Path(os.path.abspath(base / value))))
                 except (OSError, ValueError) as error:
                     self.warnings.append(f"{filename}: {error}")
-                if (filename.parent / "etc/settings.d").is_dir():
+                if settings_prefix is not None and (settings_prefix / "etc/settings.d").is_dir():
                     for scope in reversed((target, *target.parents)):
-                        source = settings_file(filename.parent, scope)
+                        source = settings_file(settings_prefix, scope)
                         try:
                             if trusted_file(source):
                                 self.files.append(source)
@@ -302,7 +329,7 @@ class Prefixes:
                     self.values[assignment_name(key)] = result[key]
             self.environment = result
         except (OSError, ValueError) as error:
-            self.warnings.append(f"{filename}: {error}")
+            self.warnings.append(f"{filename or settings_prefix}: {error}")
 
 
 @dataclass(frozen=True)
@@ -380,13 +407,56 @@ def key_files(folder, prefix, relative=Path(), ancestors=frozenset()):
             continue
 
 
+def ensure_user_rc():
+    try:
+        from yhwh.config import ensure_user_rc as setup
+    except ImportError:
+        pass
+    else:
+        return setup()
+
+    from .config import atomic_write
+
+    filename = user_rc()
+    target = filename.parent / ".global/etc/rc"
+    linked = filename.is_symlink() and Path(os.path.abspath(filename.parent / os.readlink(filename))) == target
+    if not target.exists():
+        legacy = config_home() / "rc"
+        source = filename if filename.exists() else legacy
+        data = source.read_bytes() if trusted_file(source) else b""
+        origin = os.fsencode(legacy.parent)
+        if source == legacy and data and b"\r" not in origin and b"\n" not in origin:
+            data = b"# yhwh-origin: " + origin + b"\n" + data
+        try:
+            atomic_write(target, data, replace=False)
+        except FileExistsError:
+            pass
+    if not trusted_file(target):
+        raise ValueError(f"{target} must be a configuration file.")
+    if linked:
+        return filename
+    if not filename.exists() and not filename.is_symlink():
+        filename.symlink_to(target)
+    elif trusted_file(filename) and filename.read_bytes() == target.read_bytes():
+        with TemporaryDirectory(dir=filename.parent) as directory:
+            link = Path(directory) / "rc"
+            link.symlink_to(target)
+            link.replace(filename)
+    else:
+        raise ValueError(f"Check the settings in {filename} and {target} before relinking {filename}.")
+    return filename
+
+
 def save_setting(scope, key, value):
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", key) or any(c in value for c in "\0\r\n"):
         raise ValueError("Use the rc editor for multiline settings.")
-    filename = settings_file(config_home(), scope)
-    filename.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    scope = os.path.abspath(scope)
+    if any(c in scope for c in "\0\r\n"):
+        raise ValueError("Use a directory without line breaks for scoped settings.")
+    scope = re.sub(r'([\\"$`])', r'\\\1', scope)
+    filename = ensure_user_rc()
     trusted_file(filename)
-    data = f"\n{key}={quote(value)}\n"
+    data = f"\n{scope}\n    {key}={quote(value)}\n"
     fd = os.open(filename, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "a") as stream:
         stream.write(data)
