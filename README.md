@@ -18,4 +18,4 @@ The `legacy` extra preserves the earlier Python workspace. Install it with
 `pip install 'yhwh-baal[legacy]'` and start it with `yhwh baal legacy`.
 
 The framed interface and legacy Python client come from
-[the YHWH monorepo](https://github.com/the-third-mountain/YHWH/tree/e1df310/lib/shaddai).
+[the YHWH monorepo](https://github.com/yhwhs-sacred-landfill/yhwh-monolith/tree/e1df310/lib/shaddai).
