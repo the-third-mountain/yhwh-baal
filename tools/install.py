@@ -8,6 +8,13 @@ import sys
 import tomllib
 
 
+def remove_retired_alias(prefix: Path, environment: Path) -> None:
+    name = Path("bin/el-shaddai")
+    link = prefix / name
+    if link.is_symlink() and link.readlink() == environment / name and not link.exists():
+        link.unlink()
+
+
 def install(action: str, prefix: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     with (root / "pyproject.toml").open("rb") as project_file:
@@ -31,6 +38,7 @@ def install(action: str, prefix: Path) -> None:
                     link = prefix / name
                     if link.is_symlink() and link.readlink() == environment / name:
                         link.unlink()
+                remove_retired_alias(prefix, environment)
             return
 
         if environment != prefix:
@@ -46,6 +54,7 @@ def install(action: str, prefix: Path) -> None:
             command.append("--editable")
         subprocess.run([*command, root], check=True)
         if environment != prefix:
+            remove_retired_alias(prefix, environment)
             for name in links:
                 link = prefix / name
                 if not link.is_symlink():
